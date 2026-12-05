@@ -30,14 +30,11 @@ def compute_copula(flux1, flux2, n):
     I1 = np.argsort(flux1)
     I2 = np.argsort(flux2)
 
-    grouped_flux1 = np.zeros(N)
-    grouped_flux2 = np.zeros(N)
+    rank1 = np.argsort(I1)
+    rank2 = np.argsort(I2)
+    grouped_flux1 = np.floor((rank1 + 0.5) * n / N).astype(int)
+    grouped_flux2 = np.floor((rank2 + 0.5) * n / N).astype(int)
 
-    for j in range(n):
-        rng = range((j*math.floor(N/n)),((j+1)*math.floor(N/n)))
-        grouped_flux1[I1[rng]] = j
-        grouped_flux2[I2[rng]] = j
-    
     for i in range(n):
         for j in range(n):
             copula[i,j] = sum((grouped_flux1==i) *( grouped_flux2==j))
