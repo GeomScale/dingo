@@ -6,7 +6,6 @@
 # Licensed under GNU LGPL.3, see LICENCE file
 
 import numpy as np
-import math
 import scipy.sparse as sp
 from scipy.sparse import diags
 from dingo.scaling import gmscale
@@ -33,10 +32,15 @@ def compute_copula(flux1, flux2, n):
     grouped_flux1 = np.zeros(N)
     grouped_flux2 = np.zeros(N)
 
-    for j in range(n):
-        rng = range((j*math.floor(N/n)),((j+1)*math.floor(N/n)))
-        grouped_flux1[I1[rng]] = j
-        grouped_flux2[I2[rng]] = j
+    # Assign every sample to a cell by its rank, using the cell midpoint:
+    # sorted sample k goes to cell floor((k + 0.5) * n / N). Cells differ in size
+    # by at most one, no sample is left out when N is not a multiple of n (the
+    # remainder used to fall into cell 0), and complementary ranks land in
+    # complementary cells.
+    cells = ((np.arange(N) + 0.5) * n / N).astype(int)
+
+    grouped_flux1[I1] = cells
+    grouped_flux2[I2] = cells
     
     for i in range(n):
         for j in range(n):
