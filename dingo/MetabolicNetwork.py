@@ -7,12 +7,15 @@
 
 # Licensed under GNU LGPL.3, see LICENCE file
 
+import logging
 import numpy as np
 import sys
 from typing import Dict
 import cobra
 from dingo.loading_models import read_json_file, read_mat_file, read_sbml_file, parse_cobra_model
 from dingo.pyoptinterface_based_impl import fba,fva,inner_ball,remove_redundant_facets
+
+logger = logging.getLogger(__name__)
 
 class MetabolicNetwork:
     def __init__(self, tuple_args):

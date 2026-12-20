@@ -126,9 +126,9 @@ def dingo_main():
     elif args.fva:
 
         if args.metabolic_network[-4:] == "json":
-            model = MetabolicNetwork.fom_json(args.metabolic_network)
+            model = MetabolicNetwork.from_json(args.metabolic_network)
         elif args.metabolic_network[-3:] == "mat":
-            model = MetabolicNetwork.fom_mat(args.metabolic_network)
+            model = MetabolicNetwork.from_mat(args.metabolic_network)
         else:
             raise Exception("An unknown format file given.")
 
@@ -142,9 +142,9 @@ def dingo_main():
     elif args.fba:
 
         if args.metabolic_network[-4:] == "json":
-            model = MetabolicNetwork.fom_json(args.metabolic_network)
+            model = MetabolicNetwork.from_json(args.metabolic_network)
         elif args.metabolic_network[-3:] == "mat":
-            model = MetabolicNetwork.fom_mat(args.metabolic_network)
+            model = MetabolicNetwork.from_mat(args.metabolic_network)
         else:
             raise Exception("An unknown format file given.")
         
@@ -158,9 +158,9 @@ def dingo_main():
     elif args.metabolic_network is not None:
 
         if args.metabolic_network[-4:] == "json":
-            model = MetabolicNetwork.fom_json(args.metabolic_network)
+            model = MetabolicNetwork.from_json(args.metabolic_network)
         elif args.metabolic_network[-3:] == "mat":
-            model = MetabolicNetwork.fom_mat(args.metabolic_network)
+            model = MetabolicNetwork.from_mat(args.metabolic_network)
         else:
             raise Exception("An unknown format file given.")
 

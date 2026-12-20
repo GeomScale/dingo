@@ -8,8 +8,11 @@
 
 import unittest
 import os
+import pickle
 import sys
-from dingo import MetabolicNetwork
+import tempfile
+from unittest.mock import patch
+from dingo import MetabolicNetwork, dingo_main
 from dingo.pyoptinterface_based_impl import set_default_solver
 
 class TestFba(unittest.TestCase):
@@ -77,6 +80,38 @@ class TestFba(unittest.TestCase):
         self.assertTrue(model.lb[glc_index] == -1.5 and model.lb[o2_index] == 0.5)
 
         self.assertTrue(initial_fba - model.fba()[-1] > 0)
+
+    def test_modify_medium_with_non_exchange_reaction(self):
+
+        input_file_sbml = os.getcwd() + "/ext_data/e_coli_core.xml"
+        model = MetabolicNetwork.from_sbml(input_file_sbml)
+
+        pgi_index = model.reactions.index("PGI")
+        new_media = model.medium.copy()
+        new_media["PGI"] = 2.0
+
+        with self.assertLogs("dingo", level="WARNING") as logs:
+            model.medium = new_media
+
+        self.assertIn("PGI does not seem to be an an exchange reaction", logs.output[0])
+        self.assertTrue(model.lb[pgi_index] == -2.0)
+
+    def test_cli_fba_json(self):
+
+        input_file_json = os.getcwd() + "/ext_data/e_coli_core.json"
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as output_dir:
+            argv = ["dingo", "-i", input_file_json, "-fba", "True", "-o", output_dir]
+            try:
+                with patch.object(sys, "argv", argv):
+                    dingo_main()
+            finally:
+                os.chdir(cwd)
+
+            with open(os.path.join(output_dir, "dingo_fba_e_coli_core.pckl"), "rb") as f:
+                res = pickle.load(f)
+
+        self.assertTrue(abs(res[1] - 0.8739215067486387) < 1e-03)
 
 
 if __name__ == "__main__":
