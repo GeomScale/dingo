@@ -78,6 +78,21 @@ class TestFba(unittest.TestCase):
 
         self.assertTrue(initial_fba - model.fba()[-1] > 0)
 
+    def test_modify_medium_with_non_exchange_reaction(self):
+
+        input_file_sbml = os.getcwd() + "/ext_data/e_coli_core.xml"
+        model = MetabolicNetwork.from_sbml(input_file_sbml)
+
+        pgi_index = model.reactions.index("PGI")
+        new_media = model.medium.copy()
+        new_media["PGI"] = 2.0
+
+        with self.assertLogs("dingo", level="WARNING") as logs:
+            model.medium = new_media
+
+        self.assertIn("PGI does not seem to be an an exchange reaction", logs.output[0])
+        self.assertTrue(model.lb[pgi_index] == -2.0)
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
