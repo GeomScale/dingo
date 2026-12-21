@@ -9,6 +9,7 @@
 import unittest
 import os
 import sys
+import numpy as np
 from dingo import MetabolicNetwork
 from dingo.pyoptinterface_based_impl import set_default_solver
 
@@ -77,6 +78,31 @@ class TestFba(unittest.TestCase):
         self.assertTrue(model.lb[glc_index] == -1.5 and model.lb[o2_index] == 0.5)
 
         self.assertTrue(initial_fba - model.fba()[-1] > 0)
+
+    def test_get_as_tuple(self):
+
+        lb = np.array([-10.0, 0.0, 0.0])
+        ub = np.array([10.0, 1000.0, 1000.0])
+        S = np.array([[1.0, -1.0, 0.0], [0.0, 1.0, -1.0]])
+        metabolites = ["A", "B"]
+        reactions = ["EX_A", "R1", "BIOMASS"]
+        objective_function = np.array([0.0, 0.0, 1.0])
+        medium = {"EX_A": 10.0}
+        medium_indices = {"EX_A": 0}
+        exchanges = ["EX_A"]
+
+        model = MetabolicNetwork((lb, ub, S, metabolites, reactions, 2,
+                                  objective_function, medium, medium_indices, exchanges))
+
+        model_tuple = model.get_as_tuple
+
+        self.assertEqual(len(model_tuple), 10)
+        self.assertEqual(model_tuple[8], medium_indices)
+
+        copied_model = MetabolicNetwork(model_tuple)
+        self.assertEqual(copied_model.reactions, reactions)
+        self.assertEqual(copied_model.biomass_index, 2)
+        self.assertEqual(copied_model.medium, medium)
 
 
 if __name__ == "__main__":

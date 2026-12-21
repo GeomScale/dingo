@@ -158,7 +158,7 @@ class MetabolicNetwork:
             self._biomass_index,
             self._objective_function,
             self._medium,
-            self._inter_medium,
+            self._medium_indices,
             self._exchanges
         )
 
