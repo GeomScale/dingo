@@ -140,15 +140,17 @@ class PreProcess:
 
         fba_solution = self._model.optimize()
 
-        wt_lower_bound = self._model.reactions.get_by_id(self._objective).lower_bound
-        self._model.reactions.get_by_id(self._objective).lower_bound = fba_solution.objective_value
+        objective_reaction = self._model.reactions.get_by_id(self._objective)
+        wt_lower_bound = objective_reaction.lower_bound
+        objective_reaction.lower_bound = fba_solution.objective_value
 
-        fva = cobra.flux_analysis.flux_variability_analysis(self._model, fraction_of_optimum=0.95)
-        mle = fva.loc[ (abs(fva['minimum']) < tol ) & (abs(fva['maximum']) < tol)]
-        self._mle_reactions = mle.index.tolist()
-        
-        self._model.reactions.get_by_id(self._objective).lower_bound = wt_lower_bound
-        
+        try:
+            fva = cobra.flux_analysis.flux_variability_analysis(self._model, fraction_of_optimum=0.95)
+            mle = fva.loc[ (abs(fva['minimum']) < tol ) & (abs(fva['maximum']) < tol)]
+            self._mle_reactions = mle.index.tolist()
+        finally:
+            objective_reaction.lower_bound = wt_lower_bound
+
         return self._mle_reactions
     
     
@@ -253,24 +255,25 @@ class PreProcess:
                     # perform a knock-out and check the output
                     self._model.reactions.get_by_id(reaction).lower_bound = 0
                     self._model.reactions.get_by_id(reaction).upper_bound = 0
-    
+
+                    fba_solution_after = None
                     try:
-                        fba_solution_after = self._model.optimize().objective_value
-                        if (abs(fba_solution_after - fba_solution_before) > tol):
-                            # restore bounds
-                            self._model.reactions.get_by_id(reaction).bounds = self._reaction_bounds_dict[reaction]
-                    
+                        solution_after = self._model.optimize()
+                        if solution_after is not None:
+                            fba_solution_after = solution_after.objective_value
                     # if system has no solution
-                    except:
+                    except Exception:
+                        fba_solution_after = None
+
+                    if (
+                        fba_solution_after is not None
+                        and abs(fba_solution_after - fba_solution_before) < tol
+                    ):
+                        self._removed_reactions.append(reaction)
+                        additional_removed_reactions_count += 1
+                    else:
+                        # restore bounds
                         self._model.reactions.get_by_id(reaction).bounds = self._reaction_bounds_dict[reaction]
-                    
-                    finally:
-                        if (fba_solution_after != None) and (abs(fba_solution_after - fba_solution_before) < tol):
-                            self._removed_reactions.append(reaction)
-                            additional_removed_reactions_count += 1
-                        else:
-                            # restore bounds
-                            self._model.reactions.get_by_id(reaction).bounds = self._reaction_bounds_dict[reaction]
 
             
             if self._verbose == True:  
