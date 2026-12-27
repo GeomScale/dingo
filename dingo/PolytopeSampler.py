@@ -155,8 +155,8 @@ class PolytopeSampler:
                 samples, self._N, self._N_shift, self._T, self._T_shift
             )
 
+        self._T_shift = np.add(self._T_shift, np.dot(self._T, Tr_shift))
         self._T = np.dot(self._T, Tr)
-        self._T_shift = np.add(self._T_shift, Tr_shift)
 
         return steady_states
 
@@ -188,7 +188,7 @@ class PolytopeSampler:
         samples_T = samples.T
 
         steady_states = map_samples_to_steady_states(
-                samples_T, self._N, self._N_shift
+                samples_T, self._N, self._N_shift, self._T, self._T_shift
             )
 
         return steady_states
