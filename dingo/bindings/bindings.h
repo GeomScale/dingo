@@ -15,6 +15,7 @@
 
 #define DISABLE_NLP_ORACLES
 #include <cmath>
+#include <stdexcept>
 // from SOB volume - exactly the same for CG and CB methods
 #include <fstream>
 #include <iostream>
@@ -136,7 +137,8 @@ class HPolytopeCPP{
       ~HPolytopeCPP();
 
       // the compute_volume() function
-      double compute_volume(char* vol_method, char* walk_method, int walk_len, double epsilon, int seed) const;
+      double compute_volume(char* vol_method, char* walk_method, int walk_len, double epsilon,
+                            int seed, double* inner_point, double radius, bool log_volume) const;
 
       // the apply_sampling() function
       double apply_sampling(int walk_len, int number_of_points, int number_of_points_to_burn,

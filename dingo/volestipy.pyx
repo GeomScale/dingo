@@ -50,7 +50,8 @@ cdef extern from "bindings.h":
       HPolytopeCPP(double *A, double *b, int n_hyperplanes, int n_variables) except +
 
       # Compute volume
-      double compute_volume(char* vol_method, char* walk_method, int walk_len, double epsilon, int seed);
+      double compute_volume(char* vol_method, char* walk_method, int walk_len, double epsilon, \
+                            int seed, double* inner_point, double radius, bint log_volume) except +;
 
       # Random sampling
       double apply_sampling(int walk_len, int number_of_points, int number_of_points_to_burn, \
@@ -82,10 +83,16 @@ cdef extern from "bindings.h":
       # Get full dimensional polytope
       int full_dimensiolal_polytope(double* N_extra_trans, double* shift, double* A_full_extra_trans, double* b_full)
 
-# Lists with the methods supported by volesti for volume approximation and random walk
-volume_methods = ["sequence_of_balls".encode("UTF-8"), "cooling_gaussian".encode("UTF-8"), "cooling_balls".encode("UTF-8")]
-walk_methods = ["uniform_ball".encode("UTF-8"), "CDHR".encode("UTF-8"), "RDHR".encode("UTF-8"), "gaussian_ball".encode("UTF-8"), \
-                "gaussian_CDHR".encode("UTF-8"), "gaussian_RDHR".encode("UTF-8"), "uniform_ball".encode("UTF-8"), "billiard".encode("UTF-8")]
+# Methods supported by volesti for volume approximation and random walk
+VALID_VOLUME_WALKS = {
+   "sequence_of_balls": ("uniform_ball", "CDHR", "RDHR"),
+   "cooling_gaussian": ("gaussian_ball", "gaussian_CDHR", "gaussian_RDHR"),
+   "cooling_balls": ("uniform_ball", "CDHR", "RDHR", "billiard"),
+}
+volume_methods = [m.encode("UTF-8") for m in VALID_VOLUME_WALKS]
+walk_methods = [w.encode("UTF-8") for w in (
+   "uniform_ball", "CDHR", "RDHR", "gaussian_ball", "gaussian_CDHR", "gaussian_RDHR", "billiard"
+)]
 rounding_methods = ["min_ellipsoid".encode("UTF-8"), "svd".encode("UTF-8"), "max_ellipsoid".encode("UTF-8")]
 
 # Build the HPolytope class
@@ -103,19 +110,39 @@ cdef class HPolytope:
       self.polytope_cpp = HPolytopeCPP(&A[0,0], &b[0], n_hyperplanes, n_variables)
 
    # This is where the volesti functions are getting their python interface; first the compute_volume() function
-   def compute_volume(self, walk_len = 2, epsilon = 0.05, vol_method = "sequence_of_balls", walk_method = "uniform_ball", \
-      np.npy_int32 seed=get_time_seed()):
+   def compute_volume(self, walk_len = 1, epsilon = 0.1, vol_method = "cooling_balls", walk_method = "billiard", \
+      seed = None, log_volume = False, solver = None):
 
-      vol_method = vol_method.encode("UTF-8")
-      walk_method = walk_method.encode("UTF-8")
+      if vol_method not in VALID_VOLUME_WALKS:
+         raise ValueError(
+            '"{}" is not a supported volume method. Available methods are: {}'.format(
+               vol_method, tuple(VALID_VOLUME_WALKS.keys())
+            )
+         )
+      if walk_method not in VALID_VOLUME_WALKS[vol_method]:
+         raise ValueError(
+            '"{}" is not supported for volume method "{}". Available walk methods are: {}'.format(
+               walk_method, vol_method, VALID_VOLUME_WALKS[vol_method]
+            )
+         )
+      if walk_len < 1:
+         raise ValueError("walk_len must be >= 1")
+      if epsilon <= 0:
+         raise ValueError("epsilon must be > 0")
 
-      if vol_method in volume_methods:
-         if walk_method in walk_methods:
-            return self.polytope_cpp.compute_volume(vol_method, walk_method, walk_len, epsilon, seed)
-         else:
-            raise Exception('"{}" is not implemented to walk methods. Available methods are: {}'.format(walk_method, walk_methods))
-      else:
-         raise Exception('"{}" is not implemented to compute volume. Available methods are: {}'.format(vol_method, volume_methods))
+      cdef int c_seed = get_time_seed() if seed is None else int(seed)
+      cdef bint c_log_volume = bool(log_volume)
+
+      temp_center, radius = inner_ball(self._A, self._b, solver)
+      cdef double[::1] inner_point_for_c = np.ascontiguousarray(temp_center, dtype=np.float64)
+
+      vol_method_b = vol_method.encode("UTF-8")
+      walk_method_b = walk_method.encode("UTF-8")
+
+      return self.polytope_cpp.compute_volume(
+         vol_method_b, walk_method_b, int(walk_len), float(epsilon),
+         c_seed, &inner_point_for_c[0], float(radius), c_log_volume
+      )
 
    # Likewise, the generate_samples() function
    def generate_samples(self, method, number_of_points, number_of_points_to_burn, walk_len,

@@ -193,6 +193,122 @@ class PolytopeSampler:
 
         return steady_states
 
+    def compute_volume(
+        self,
+        vol_method="cooling_balls",
+        walk_method="billiard",
+        walk_len=1,
+        epsilon=0.1,
+        rounding_method="john_position",
+        seed=None,
+        log_volume=False,
+    ):
+        """Approximate the d-dimensional volume of the metabolic network's flux polytope.
+
+        Because the full-dimensional polytope in `PolytopeSampler` is derived through
+        the nullspace/scaling map `N` (and optionally a rounding transform `T`), the
+        volume in the original flux subspace is adjusted by the log-Jacobians of `N`,
+        `self._T`, and any temporary rounding step.
+
+        Keyword arguments:
+        vol_method -- volume algorithm: {'cooling_balls', 'cooling_gaussian', 'sequence_of_balls'}
+        walk_method -- random walk compatible with `vol_method`
+        walk_len -- walk length per sample step
+        epsilon -- relative error tolerance (> 0)
+        rounding_method -- optional rounding before volume estimation (e.g. 'john_position'), or None
+        seed -- integer RNG seed for reproducibility (None uses current time)
+        log_volume -- if True, return natural log of the volume (recommended in high dimensions)
+        """
+        self.get_polytope()
+
+        solver = self._parameters["solver"]
+        A_vol = np.ascontiguousarray(self._A, dtype=np.float64)
+        b_vol = np.ascontiguousarray(self._b, dtype=np.float64)
+
+        log_jac_round = 0.0
+        if rounding_method is not None:
+            P_init = HPolytope(A_vol, b_vol)
+            A_vol, b_vol, Tr, _, _ = P_init.rounding(rounding_method, solver)
+            A_vol = np.ascontiguousarray(A_vol, dtype=np.float64)
+            b_vol = np.ascontiguousarray(b_vol, dtype=np.float64)
+            _, log_jac_round = np.linalg.slogdet(Tr)
+
+        P_vol = HPolytope(A_vol, b_vol)
+        log_vol_poly = P_vol.compute_volume(
+            walk_len=walk_len,
+            epsilon=epsilon,
+            vol_method=vol_method,
+            walk_method=walk_method,
+            seed=seed,
+            log_volume=True,
+            solver=solver,
+        )
+
+        # Account for the linear maps from the sampled polytope back to flux space:
+        # x = N (T z + T_shift) + N_shift, where N includes gmscale column scaling.
+        singular_vals = np.linalg.svd(self._N, compute_uv=False)
+        log_jac_N = float(np.sum(np.log(singular_vals)))
+        _, log_jac_T = np.linalg.slogdet(self._T)
+
+        total_log_vol = float(log_vol_poly + log_jac_round + log_jac_T + log_jac_N)
+        if log_volume:
+            return total_log_vol
+        return float(np.exp(total_log_vol))
+
+    @staticmethod
+    def volume_of_polytope(
+        A,
+        b,
+        vol_method="cooling_balls",
+        walk_method="billiard",
+        walk_len=1,
+        epsilon=0.1,
+        rounding_method=None,
+        seed=None,
+        log_volume=False,
+        solver=None,
+    ):
+        """Approximate the volume of a full-dimensional H-polytope {x | A x <= b}.
+
+        Keyword arguments:
+        A -- an mxn matrix containing the facet normal vectors row-wise
+        b -- an m-dimensional vector such that A x <= b
+        vol_method -- volume algorithm: {'cooling_balls', 'cooling_gaussian', 'sequence_of_balls'}
+        walk_method -- random walk compatible with `vol_method`
+        walk_len -- walk length per sample step
+        epsilon -- relative error tolerance (> 0)
+        rounding_method -- optional rounding before volume estimation (e.g. 'john_position'), or None
+        seed -- integer RNG seed for reproducibility (None uses current time)
+        log_volume -- if True, return natural log of the volume
+        solver -- LP solver name for inner-ball computation (None uses default)
+        """
+        A_vol = np.ascontiguousarray(A, dtype=np.float64)
+        b_vol = np.ascontiguousarray(b, dtype=np.float64)
+
+        log_jac_round = 0.0
+        if rounding_method is not None:
+            P_init = HPolytope(A_vol, b_vol)
+            A_vol, b_vol, Tr, _, _ = P_init.rounding(rounding_method, solver)
+            A_vol = np.ascontiguousarray(A_vol, dtype=np.float64)
+            b_vol = np.ascontiguousarray(b_vol, dtype=np.float64)
+            _, log_jac_round = np.linalg.slogdet(Tr)
+
+        P_vol = HPolytope(A_vol, b_vol)
+        log_vol_poly = P_vol.compute_volume(
+            walk_len=walk_len,
+            epsilon=epsilon,
+            vol_method=vol_method,
+            walk_method=walk_method,
+            seed=seed,
+            log_volume=True,
+            solver=solver,
+        )
+
+        total_log_vol = float(log_vol_poly + log_jac_round)
+        if log_volume:
+            return total_log_vol
+        return float(np.exp(total_log_vol))
+
     @staticmethod
     def sample_from_polytope(
         A, b, ess=1000, psrf=False, parallel_mmcs=False, num_threads=1, solver=None
