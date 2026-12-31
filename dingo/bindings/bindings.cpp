@@ -45,39 +45,71 @@ HPolytopeCPP::~HPolytopeCPP(){}
 
 //////////          Start of "compute_volume"          //////////
 double HPolytopeCPP::compute_volume(char* vol_method, char* walk_method,
-                                    int walk_len, double epsilon, int seed) const {
+                                    int walk_len, double epsilon, int seed,
+                                    double* inner_point, double radius,
+                                    bool log_volume) const {
 
-   double volume;
+   auto P(HP);
+   P.normalize();
+   int d = P.dimension();
 
-   if (strcmp(vol_method,"sequence_of_balls") == 0){
-      if (strcmp(walk_method,"uniform_ball") == 0){
-         volume = volume_sequence_of_balls<BallWalk, RNGType>(HP, epsilon, walk_len);
-      } else if (strcmp(walk_method,"CDHR") == 0){
-         volume = volume_sequence_of_balls<CDHRWalk, RNGType>(HP, epsilon, walk_len);
-      } else if (strcmp(walk_method,"RDHR") == 0){
-         volume = volume_sequence_of_balls<RDHRWalk, RNGType>(HP, epsilon, walk_len);
+   if (inner_point != nullptr && radius > 0.0) {
+      VT inner_vec(d);
+      for (int i = 0; i < d; i++) {
+         inner_vec(i) = inner_point[i];
       }
+      Point center(inner_vec);
+      P.set_InnerBall(std::pair<Point, NT>(center, radius));
    }
-   else if (strcmp(vol_method,"cooling_gaussian") == 0){
-      if (strcmp(walk_method,"gaussian_ball") == 0){
-         volume = volume_cooling_gaussians<GaussianBallWalk, RNGType>(HP, epsilon, walk_len);
-      } else if (strcmp(walk_method,"gaussian_CDHR") == 0){
-         volume = volume_cooling_gaussians<GaussianCDHRWalk, RNGType>(HP, epsilon, walk_len);
-      } else if (strcmp(walk_method,"gaussian_RDHR") == 0){
-         volume = volume_cooling_gaussians<GaussianRDHRWalk, RNGType>(HP, epsilon, walk_len);
+
+   RNGType rng(d);
+   if (seed >= 0) {
+      rng.set_seed(static_cast<unsigned>(seed));
+   }
+
+   if (strcmp(vol_method, "sequence_of_balls") == 0) {
+      double volume;
+      if (strcmp(walk_method, "uniform_ball") == 0) {
+         volume = volume_sequence_of_balls<BallWalk>(P, rng, epsilon, walk_len);
+      } else if (strcmp(walk_method, "CDHR") == 0) {
+         volume = volume_sequence_of_balls<CDHRWalk>(P, rng, epsilon, walk_len);
+      } else if (strcmp(walk_method, "RDHR") == 0) {
+         volume = volume_sequence_of_balls<RDHRWalk>(P, rng, epsilon, walk_len);
+      } else {
+         throw std::invalid_argument(std::string("Unsupported walk_method for sequence_of_balls: ") + walk_method);
       }
-   } else if (strcmp(vol_method,"cooling_balls") == 0){
-       if (strcmp(walk_method,"uniform_ball") == 0){
-         volume = volume_cooling_balls<BallWalk, RNGType>(HP, epsilon, walk_len).second;
-       } else if (strcmp(walk_method,"CDHR") == 0){
-         volume = volume_cooling_balls<CDHRWalk, RNGType>(HP, epsilon, walk_len).second;
-       } else if (strcmp(walk_method,"RDHR") == 0){
-         volume = volume_cooling_balls<RDHRWalk, RNGType>(HP, epsilon, walk_len).second;
-       } else if (strcmp(walk_method,"billiard") == 0){
-         volume = volume_cooling_balls<BilliardWalk, RNGType>(HP, epsilon, walk_len).second;
-       }
+      return log_volume ? std::log(volume) : volume;
    }
-   return volume;
+   else if (strcmp(vol_method, "cooling_gaussian") == 0) {
+      double volume;
+      if (strcmp(walk_method, "gaussian_ball") == 0) {
+         volume = volume_cooling_gaussians<GaussianBallWalk>(P, rng, epsilon, walk_len);
+      } else if (strcmp(walk_method, "gaussian_CDHR") == 0) {
+         volume = volume_cooling_gaussians<GaussianCDHRWalk>(P, rng, epsilon, walk_len);
+      } else if (strcmp(walk_method, "gaussian_RDHR") == 0) {
+         volume = volume_cooling_gaussians<GaussianRDHRWalk>(P, rng, epsilon, walk_len);
+      } else {
+         throw std::invalid_argument(std::string("Unsupported walk_method for cooling_gaussian: ") + walk_method);
+      }
+      return log_volume ? std::log(volume) : volume;
+   }
+   else if (strcmp(vol_method, "cooling_balls") == 0) {
+      std::pair<double, double> res;
+      if (strcmp(walk_method, "uniform_ball") == 0) {
+         res = volume_cooling_balls<BallWalk>(P, rng, epsilon, walk_len);
+      } else if (strcmp(walk_method, "CDHR") == 0) {
+         res = volume_cooling_balls<CDHRWalk>(P, rng, epsilon, walk_len);
+      } else if (strcmp(walk_method, "RDHR") == 0) {
+         res = volume_cooling_balls<RDHRWalk>(P, rng, epsilon, walk_len);
+      } else if (strcmp(walk_method, "billiard") == 0) {
+         res = volume_cooling_balls<BilliardWalk>(P, rng, epsilon, walk_len);
+      } else {
+         throw std::invalid_argument(std::string("Unsupported walk_method for cooling_balls: ") + walk_method);
+      }
+      return log_volume ? res.first : res.second;
+   }
+
+   throw std::invalid_argument(std::string("Unsupported vol_method: ") + vol_method);
 }
 //////////           End of "compute_volume()"            //////////
 
