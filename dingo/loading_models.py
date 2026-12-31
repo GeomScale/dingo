@@ -93,12 +93,13 @@ def parse_cobra_model(cobra_model):
     lb  = []
     ub = []
     biomass_function = np.zeros( len(cobra_model.reactions) )
+    biomass_index = None
 
     for index, reaction in enumerate(cobra_model.reactions):
 
-        if reaction.objective_coefficient==1:
+        if reaction.objective_coefficient != 0:
             biomass_index = index
-            biomass_function[index] = 1
+            biomass_function[index] = reaction.objective_coefficient
 
         if reaction.bounds[0] == float("-inf"):
             lb.append( -inf_bound )
@@ -109,6 +110,11 @@ def parse_cobra_model(cobra_model):
             ub.append( inf_bound )
         else:
             ub.append( reaction.bounds[1] )
+
+    if biomass_index is None:
+        raise ValueError(
+            "The model has no objective reaction: no reaction has a non-zero objective coefficient."
+        )
 
     lb = np.asarray(lb)
     ub = np.asarray(ub)

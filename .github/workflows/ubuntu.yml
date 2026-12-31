@@ -49,6 +49,7 @@ jobs:
     - name: Run tests
       run: |
         poetry run python3 tests/fba.py;
+        poetry run python3 tests/loading_models.py;
         poetry run python3 tests/full_dimensional.py;
         poetry run python3 tests/max_ball.py;
         poetry run python3 tests/scaling.py;
